@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>yt-sub-cleaner — Subscription Review</title>
+<style>
+  :root {
+    --bg: #f6f5f1;
+    --card: #ffffff;
+    --ink: #1b1f24;
+    --muted: #59636e;
+    --line: #e2dfd7;
+    --accent: #184e77;
+    --drop: #b42318;
+    --dropbg: #fef3f2;
+    --keep: #067647;
+    --keepbg: #ecfdf3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: rgba(246, 245, 241, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 20px;
+  }
+  .top, .controls, .hint {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .stats { font-size: 13px; color: var(--muted); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tab {
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  input, select, button {
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    background: #fff;
+    color: var(--ink);
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: #c7c2b8; }
+  button.primary {
+    background: var(--drop);
+    color: #fff;
+    border-color: var(--drop);
+    font-weight: 600;
+  }
+  button.secondary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  code {
+    background: #ebe8e0;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 11px;
+  }
+  main {
+    max-width: 1180px;
+    margin: 16px auto 64px;
+    padding: 0 20px;
+    display: grid;
+    gap: 10px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: grid;
+    grid-template-columns: 44px 1fr auto;
+    gap: 12px;
+    align-items: start;
+  }
+  .card.drop { border-color: #fecdca; background: var(--dropbg); }
+  .card.focused { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #eee;
+  }
+  .title-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .title-row a { font-weight: 600; color: var(--ink); text-decoration: none; }
+  .title-row a:hover { text-decoration: underline; }
+  .badge {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f0ede6;
+    color: var(--muted);
+  }
+  .badge.warn { background: #fffaeb; color: #b54708; }
+  .badge.dead { background: #fef3f2; color: var(--drop); }
+  .desc {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 4px 0 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 780px;
+  }
+  .videos { font-size: 12px; color: #424a53; display: grid; gap: 2px; }
+  .actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .btn-drop.active { background: var(--drop); color: #fff; border-color: var(--drop); }
+  .btn-keep.active { background: var(--keepbg); color: var(--keep); border-color: #abefc6; }
+  .load-more-wrap { text-align: center; padding: 12px; }
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <strong id="app-title">YouTube Subscription Review</strong>
+      <span class="stats" id="stats"></span>
+    </div>
+    <div class="toolbar">
+      <button id="btn-bulk-drop" type="button">Mark filtered: Unsubscribe</button>
+      <button id="btn-bulk-keep" type="button">Mark filtered: Keep</button>
+      <button id="btn-export" class="primary" type="button">Export to_unsubscribe.json</button>
+      <button id="btn-lang" type="button" title="Switch language">中文</button>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="tabs" id="tabs"></div>
+    <input id="search" placeholder="Search channel or recent video..." style="min-width:255px;" />
+    <select id="topic"><option value="">All topics</option></select>
+    <select id="sort">
+      <option value="days_desc">Inactive days ↓</option>
+      <option value="subs_asc">Subscribers ↑</option>
+      <option value="title_asc">Name A-Z</option>
+    </select>
+  </div>
+  <div class="hint" id="hint">
+    Shortcuts: <code>J</code>/<code>K</code> next/prev, <code>D</code> toggle unsubscribe, <code>S</code> keep (saved in browser localStorage).
+  </div>
+</header>
+<main id="list"></main>
+<script>
+const SUBS = __SUBS_JSON__;
+const DEFAULT_LANG = __DEFAULT_LANG__;
+__APP_JS__
+</script>
+</body>
+</html>
