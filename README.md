@@ -102,7 +102,8 @@ yt-sub-cleaner schedule --format cron
 ## Limitations
 
 - **Daily delete cap**: YouTube Data API v3's free quota is 10,000 units/day and each delete costs 50 units, which caps cleanup at ~190-200 channels per day unless you request a quota increase from Google.
-- **RSS window**: Public YouTube Atom feeds only return a channel's 15 most recent uploads. `shorts_ratio` and `uploads_365d` are computed from those 15 entries.
+- **RSS window & Shorts heuristic**: Public YouTube Atom feeds only return a channel's 15 most recent uploads. `shorts_ratio` is a best-effort heuristic checking `/shorts/` URLs and `#short` title tags across those 15 entries, so channels that hide Shorts from feeds or omit tags may be miscounted.
+- **Avatar image requests in real data**: `review.html` keeps all logic and channel JSON local, though for real fetched subscriptions the browser still loads channel avatar `<img>` thumbnails over HTTPS from YouTube's CDN (`yt3.ggpht.com`). The `demo` dashboard uses inline SVG avatars and makes zero network requests.
 - **Watch history requires Takeout**: The YouTube API does not expose personal watch history. To separate "active channels I actually watch" from "active channels I ignore", export `watch-history.json` from [Google Takeout](https://takeout.google.com/) and place it in `./data/`.
 - **Manual OAuth setup**: Because Google restricts unverified third-party apps with write access to YouTube subscriptions, each user needs their own free Desktop OAuth JSON in Testing mode.
 - **No silent deletions**: Nothing is unsubscribed unless you explicitly export `to_unsubscribe.json` and pass `--apply`.

@@ -35,17 +35,26 @@ def test_schedule_renderers(tmp_path) -> None:
     assert "<string>unsubscribe</string>" in plist
     assert "<string>--apply</string>" in plist
 
-    unsafe_dir = tmp_path / "$(touch pwned)"
+    unsafe_dir = tmp_path / "$(touch pwned)" / "100%safe"
     cron = render_cron_line(cli_bin=spaced_bin, data_dir=unsafe_dir, config_dir=tmp_path)
     assert "unsubscribe --apply --limit 190" in cron
     assert "'/tmp/My Tools/bin/yt-sub-cleaner'" in cron
-    assert "'$(touch pwned)'" in cron or "$(touch pwned)" in cron
-    assert f"'{unsafe_dir}'" in cron
+    assert "100\\%safe" in cron
 
     with pytest.raises(ValueError):
         render_launchd_plist(limit=0, data_dir=tmp_path, config_dir=tmp_path)
     with pytest.raises(ValueError):
         render_cron_line(hour=25, data_dir=tmp_path, config_dir=tmp_path)
+    with pytest.raises(ValueError):
+        render_cron_line(data_dir="/tmp/bad\npath", config_dir=tmp_path)
+
+
+def test_csv_formula_neutralization(tmp_path) -> None:
+    from yt_sub_cleaner.fetch import _csv_safe
+
+    assert _csv_safe("=CMD()") == "'=CMD()"
+    assert _csv_safe("+1+1") == "'+1+1"
+    assert _csv_safe("Normal Title") == "Normal Title"
 
 
 def test_demo_refuses_to_overwrite_real_fetched_data(tmp_path) -> None:

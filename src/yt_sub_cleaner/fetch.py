@@ -73,6 +73,14 @@ def enrich_channel_stats(youtube, subs: list[dict]) -> None:
             row["channel_exists"] = True
 
 
+def _csv_safe(value: object) -> str:
+    """Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR)."""
+    s = str(value if value is not None else "")
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
 def run_fetch(
     data_dir: str | Path | None = None,
     config_dir: str | Path | None = None,
@@ -117,6 +125,8 @@ def run_fetch(
         writer = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for s in subs:
-            writer.writerow({**s, "topics": "|".join(s.get("topics", []))})
+            row_out = {k: _csv_safe(s.get(k, "")) for k in fields if k != "topics"}
+            row_out["topics"] = _csv_safe("|".join(s.get("topics", [])))
+            writer.writerow(row_out)
     print(f"Saved {len(subs)} subscriptions -> {raw_path} & {csv_path}")
     return raw_path, csv_path

@@ -44,6 +44,9 @@ def _build_command_argv(
         "--config-dir",
         str(c_dir),
     ]
+    for item in argv:
+        if "\n" in item or "\r" in item:
+            raise ValueError("Schedule paths must not contain newline characters.")
     return argv, d_dir
 
 
@@ -102,4 +105,5 @@ def render_cron_line(
     args, d_dir = _build_command_argv(cli_bin, data_dir, config_dir, limit)
     log_file = str(d_dir / "cron.log")
     cmd = " ".join(shlex.quote(a) for a in args)
-    return f"{minute} {hour} * * * {cmd} >> {shlex.quote(log_file)} 2>&1"
+    line = f"{minute} {hour} * * * {cmd} >> {shlex.quote(log_file)} 2>&1"
+    return line.replace("%", "\\%")

@@ -98,7 +98,8 @@ yt-sub-cleaner schedule --format cron
 ## 局限性与边界
 
 - **每日配额上限**：YouTube Data API v3 免费版每天仅 10,000 units，每次退订消耗 50 units，每天上限约 190–200 个。
-- **RSS 条数窗口**：YouTube 公开 Atom RSS 仅返回最近 15 个视频，Shorts 比例与近一年更新数基于这 15 条记录估算。
+- **RSS 条数与 Shorts 启发式判断**：YouTube 公开 Atom RSS 仅返回最近 15 个视频。`shorts_ratio` 仅基于这 15 条记录里的 `/shorts/` 链接和 `#short` 标签做启发式估算，可能会有漏判或误判。
+- **真实数据看板会请求头像图片**：`review.html` 的脚本、数据和交互逻辑全部本地运行，但查看真实拉取的订阅时，浏览器仍会通过 HTTPS 从 YouTube CDN（`yt3.ggpht.com`）加载频道头像；`demo` 模式使用内嵌 SVG 头像，全程零联网请求。
 - **观看记录依赖 Takeout**：YouTube API 不提供个人观看历史接口；如需区分“活跃但从不看”的频道，需要手动从 [Google Takeout](https://takeout.google.com/) 导出 `watch-history.json` 放进 `./data/`。
 - **需要自建个人 OAuth**：因 Google 对读写订阅权限的第三方应用审核严格，工具采用个人桌面端 Testing 模式 OAuth 凭据。
 - **绝不静默删订阅**：不导出 `to_unsubscribe.json` 且显式加 `--apply`，程序不会删除任何订阅。
