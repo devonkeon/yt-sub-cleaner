@@ -12,6 +12,7 @@
     --muted: #59636e;
     --line: #e2dfd7;
     --accent: #184e77;
+    --export: #1f2328;
     --drop: #b42318;
     --dropbg: #fef3f2;
     --keep: #067647;
@@ -28,9 +29,9 @@
     position: sticky;
     top: 0;
     z-index: 10;
-    background: rgba(246, 245, 241, 0.96);
-    backdrop-filter: blur(8px);
+    background: var(--bg);
     border-bottom: 1px solid var(--line);
+    box-shadow: 0 1px 0 var(--line);
     padding: 12px 20px;
   }
   .top, .controls, .hint {
@@ -48,8 +49,18 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 8px;
+    gap: 10px;
   }
+  .lang-link {
+    background: transparent;
+    border: none;
+    padding: 2px 6px;
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .lang-link:hover { color: var(--ink); }
   .stats { font-size: 13px; color: var(--muted); }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .controls {
@@ -85,9 +96,9 @@
   button { cursor: pointer; }
   button:hover { border-color: #c7c2b8; }
   button.primary {
-    background: var(--drop);
+    background: var(--export);
     color: #fff;
-    border-color: var(--drop);
+    border-color: var(--export);
     font-weight: 600;
   }
   button.secondary {
@@ -144,6 +155,7 @@
   }
   .badge.warn { background: #fffaeb; color: #b54708; }
   .badge.dead { background: #fef3f2; color: var(--drop); }
+  .badge.topic { background: transparent; border: 1px solid var(--line); }
   .desc {
     color: var(--muted);
     font-size: 12px;
@@ -174,12 +186,12 @@
     <div class="brand">
       <strong id="app-title">YouTube Subscription Review</strong>
       <span class="stats" id="stats"></span>
+      <button id="btn-lang" class="lang-link" type="button" title="Switch language">EN / 中文</button>
     </div>
     <div class="toolbar">
-      <button id="btn-bulk-drop" type="button">Mark filtered: Unsubscribe</button>
-      <button id="btn-bulk-keep" type="button">Mark filtered: Keep</button>
+      <button id="btn-bulk-drop" type="button">Unsubscribe all shown</button>
+      <button id="btn-bulk-keep" type="button">Keep all shown</button>
       <button id="btn-export" class="primary" type="button">Export to_unsubscribe.json</button>
-      <button id="btn-lang" type="button" title="Switch language">中文</button>
     </div>
   </div>
   <div class="controls">

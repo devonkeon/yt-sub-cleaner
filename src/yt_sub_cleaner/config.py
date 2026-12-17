@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -37,6 +38,15 @@ def resolve_config_dir(config_dir: str | Path | None = None) -> Path:
     return DEFAULT_CONFIG_DIR.resolve()
 
 
+def _parse_scutil_proxy(out: str, prefix: str) -> str | None:
+    enabled = re.search(rf"{prefix}Enable\s*:\s*1", out)
+    host = re.search(rf"{prefix}Proxy\s*:\s*(\S+)", out)
+    port = re.search(rf"{prefix}Port\s*:\s*(\d+)", out)
+    if enabled and host and port:
+        return f"http://{host.group(1)}:{port.group(1)}"
+    return None
+
+
 def ensure_proxy() -> str | None:
     """Read proxy from environment or macOS system network settings if unset."""
     existing = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
@@ -48,37 +58,43 @@ def ensure_proxy() -> str | None:
         out = subprocess.check_output(["scutil", "--proxy"], text=True, timeout=3)
     except Exception:
         return None
-    enabled = re.search(r"HTTPEnable\s*:\s*1", out)
-    host = re.search(r"HTTPProxy\s*:\s*(\S+)", out)
-    port = re.search(r"HTTPPort\s*:\s*(\d+)", out)
-    if enabled and host and port:
-        proxy_url = f"http://{host.group(1)}:{port.group(1)}"
-        os.environ.setdefault("HTTP_PROXY", proxy_url)
-        os.environ.setdefault("HTTPS_PROXY", proxy_url)
-        return proxy_url
-    return None
+    https_url = _parse_scutil_proxy(out, "HTTPS")
+    http_url = _parse_scutil_proxy(out, "HTTP")
+    if http_url and not (os.environ.get("HTTP_PROXY") or os.environ.get("http_proxy")):
+        os.environ["HTTP_PROXY"] = http_url
+    chosen = https_url or http_url
+    if chosen:
+        os.environ.setdefault("HTTPS_PROXY", chosen)
+    return chosen
 
 
 def _write_private_file(path: Path, content: str) -> None:
-    """Write sensitive token JSON with 0o600 permissions where supported."""
-    if os.name == "posix":
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    """Atomically write sensitive token JSON with 0o600 permissions on POSIX."""
+    if path.is_symlink():
+        raise PermissionError(f"Refusing to write credentials to symlink: {path}")
+    fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        if os.name == "posix":
+            os.fchmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(content)
-    else:
-        path.write_text(content, encoding="utf-8")
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def get_youtube_client(config_dir: str | Path | None = None):
     """Return an authenticated YouTube Data API v3 client."""
     ensure_proxy()
     cfg_dir = resolve_config_dir(config_dir)
+    if cfg_dir.is_symlink():
+        raise PermissionError(f"Refusing symlink config directory: {cfg_dir}")
+    existed = cfg_dir.exists()
     cfg_dir.mkdir(parents=True, exist_ok=True)
-    if os.name == "posix":
-        try:
-            os.chmod(cfg_dir, 0o700)
-        except OSError:
-            pass
+    if not existed and os.name == "posix":
+        os.chmod(cfg_dir, 0o700)
 
     client_secret = cfg_dir / "client_secret.json"
     token_file = cfg_dir / "token.json"
@@ -91,6 +107,8 @@ def get_youtube_client(config_dir: str | Path | None = None):
 
     creds = None
     if token_file.exists():
+        if token_file.is_symlink():
+            raise PermissionError(f"Refusing symlink token file: {token_file}")
         creds = Credentials.from_authorized_user_file(str(token_file), SCOPES)
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:

@@ -1,8 +1,8 @@
 const I18N = {
   en: {
     appTitle: "YouTube Subscription Review",
-    bulkDrop: "Mark filtered: Unsubscribe",
-    bulkKeep: "Mark filtered: Keep",
+    bulkDrop: (n) => `Unsubscribe all ${n} shown`,
+    bulkKeep: (n) => `Keep all ${n} shown`,
     exportBtn: "Export to_unsubscribe.json",
     langBtn: "中文",
     searchPlaceholder: "Search channel or recent video...",
@@ -30,13 +30,14 @@ const I18N = {
     noRecentRow: "(No recent public videos)",
     btnDrop: "Unsubscribe",
     btnKeep: "Keep",
+    btnKeepActive: "✓ Keep",
     loadMore: (shown, total) => `Load more (${shown} / ${total} shown)`,
     empty: "No channels match the current filter.",
   },
   zh: {
     appTitle: "YouTube 订阅清理看板",
-    bulkDrop: "当前筛选全标【退订】",
-    bulkKeep: "当前筛选全标【保留】",
+    bulkDrop: (n) => `当前筛选全标退订 (${n})`,
+    bulkKeep: (n) => `当前筛选全标保留 (${n})`,
     exportBtn: "导出 to_unsubscribe.json",
     langBtn: "EN",
     searchPlaceholder: "搜索频道名 / 视频标题...",
@@ -64,6 +65,7 @@ const I18N = {
     noRecentRow: "（无最近公开视频记录）",
     btnDrop: "退订",
     btnKeep: "保留",
+    btnKeepActive: "✓ 保留",
     loadMore: (shown, total) => `加载更多（当前已显示 ${shown} / ${total} 条）`,
     empty: "当前筛选条件下没有匹配频道。",
   },
@@ -71,6 +73,7 @@ const I18N = {
 
 const STORAGE_KEY = "yt_sub_cleaner_drops_v1";
 const LANG_KEY = "yt_sub_cleaner_lang_v1";
+const ALLOWED_AVATAR_HOSTS = new Set(["yt3.ggpht.com", "yt3.googleusercontent.com"]);
 
 function storageGet(key) {
   try {
@@ -88,10 +91,12 @@ function storageSet(key, value) {
   }
 }
 
+const VALID_SIDS = new Set(SUBS.map((s) => s.subscription_id));
+
 function loadSavedDrops() {
   try {
     const raw = JSON.parse(storageGet(STORAGE_KEY) || "[]");
-    return Array.isArray(raw) ? raw : [];
+    return Array.isArray(raw) ? raw.filter((sid) => VALID_SIDS.has(sid)) : [];
   } catch {
     return [];
   }
@@ -123,8 +128,16 @@ function esc(s) {
 
 function safeAvatarUrl(url) {
   const s = String(url || "");
-  if (s.startsWith("https://") || s.startsWith("data:image/svg+xml")) {
+  if (s.startsWith("data:image/svg+xml")) {
     return s;
+  }
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === "https:" && ALLOWED_AVATAR_HOSTS.has(parsed.hostname)) {
+      return s;
+    }
+  } catch {
+    return "";
   }
   return "";
 }
@@ -139,12 +152,16 @@ function updateStats() {
   document.getElementById("stats").textContent = t().stats(SUBS.length, drops.size, estDays);
 }
 
+function updateBulkLabels() {
+  const dict = t();
+  document.getElementById("btn-bulk-drop").textContent = dict.bulkDrop(currentItems.length);
+  document.getElementById("btn-bulk-keep").textContent = dict.bulkKeep(currentItems.length);
+}
+
 function applyChromeLanguage() {
   const dict = t();
   document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
   document.getElementById("app-title").textContent = dict.appTitle;
-  document.getElementById("btn-bulk-drop").textContent = dict.bulkDrop;
-  document.getElementById("btn-bulk-keep").textContent = dict.bulkKeep;
   document.getElementById("btn-export").textContent = dict.exportBtn;
   document.getElementById("btn-lang").textContent = dict.langBtn;
   document.getElementById("search").placeholder = dict.searchPlaceholder;
@@ -263,6 +280,7 @@ function scrollFocusedIntoView() {
 function render() {
   const dict = t();
   currentItems = getFiltered();
+  updateBulkLabels();
   if (focusIdx >= currentItems.length) {
     focusIdx = Math.max(0, currentItems.length - 1);
   }
@@ -298,14 +316,14 @@ function render() {
           <span class="badge ${s.bucket === "dead" ? "dead" : ((s.days_since_last || 0) >= 365 ? "warn" : "")}">${esc(daysTxt)}</span>
           <span class="badge">${esc(dict.subsLabel(s.subscriber_count || 0))}</span>
           ${watchTxt ? `<span class="badge">${esc(watchTxt)}</span>` : ""}
-          ${(s.topics || []).slice(0, 2).map((tp) => `<span class="badge">${esc(tp)}</span>`).join("")}
+          ${(s.topics || []).slice(0, 2).map((tp) => `<span class="badge topic">${esc(tp)}</span>`).join("")}
         </div>
         <div class="desc">${esc(s.description)}</div>
         <div class="videos">${vids || `<div>${esc(dict.noRecentRow)}</div>`}</div>
       </div>
       <div class="actions">
         <button type="button" class="btn-drop ${isDrop ? "active" : ""}" data-action="drop" data-sid="${esc(sid)}">${esc(dict.btnDrop)}</button>
-        <button type="button" class="btn-keep ${!isDrop ? "active" : ""}" data-action="keep" data-sid="${esc(sid)}">${esc(dict.btnKeep)}</button>
+        <button type="button" class="btn-keep ${!isDrop ? "active" : ""}" data-action="keep" data-sid="${esc(sid)}">${esc(isDrop ? dict.btnKeep : dict.btnKeepActive)}</button>
       </div>
     </div>`;
   }).join("") + (

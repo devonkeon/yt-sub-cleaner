@@ -99,3 +99,23 @@ def test_unsubscribe_rejects_non_positive_limit_and_non_quota_403(tmp_path) -> N
     assert res["quota_hit"] is False
     prog = json.loads((tmp_path / "unsubscribe_progress.json").read_text(encoding="utf-8"))
     assert "S1" in prog["failed"]
+
+
+def test_unsubscribe_apply_refuses_mismatched_snapshot_and_downloads_fallback(tmp_path, monkeypatch) -> None:
+    import pytest
+
+    # Snapshot belongs to SUB_REAL, target belongs to SUB_OTHER
+    (tmp_path / "subs_raw.json").write_text(json.dumps([{"subscription_id": "SUB_REAL"}]), encoding="utf-8")
+    (tmp_path / "to_unsubscribe.json").write_text(json.dumps([{"subscription_id": "SUB_OTHER", "title": "Other"}]), encoding="utf-8")
+    with pytest.raises(ValueError):
+        run_unsubscribe(data_dir=tmp_path, apply=True, youtube_client=_FakeYouTube(lambda sid: {}))
+
+    # --apply must not fall back to ~/Downloads
+    empty_dir = tmp_path / "empty"
+    empty_dir.mkdir()
+    fake_home = tmp_path / "fake_home"
+    (fake_home / "Downloads").mkdir(parents=True)
+    (fake_home / "Downloads" / "to_unsubscribe.json").write_text(json.dumps([{"subscription_id": "S1"}]), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(fake_home))
+    with pytest.raises(FileNotFoundError):
+        run_unsubscribe(data_dir=empty_dir, apply=True, youtube_client=_FakeYouTube(lambda sid: {}))

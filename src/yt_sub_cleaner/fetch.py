@@ -13,6 +13,8 @@ from .config import get_youtube_client, resolve_data_dir
 def fetch_all_subscriptions(youtube) -> list[dict]:
     """Paginate through all subscriptions for the authorized channel."""
     subs: list[dict] = []
+    seen_sids: set[str] = set()
+    seen_tokens: set[str] = set()
     page_token = None
     while True:
         resp = (
@@ -28,11 +30,13 @@ def fetch_all_subscriptions(youtube) -> list[dict]:
         for item in resp.get("items", []):
             snip = item.get("snippet", {})
             cid = snip.get("resourceId", {}).get("channelId")
-            if not cid:
+            sid = item.get("id")
+            if not cid or not sid or sid in seen_sids:
                 continue
+            seen_sids.add(sid)
             subs.append(
                 {
-                    "subscription_id": item["id"],
+                    "subscription_id": sid,
                     "channel_id": cid,
                     "title": snip.get("title", ""),
                     "description": snip.get("description", ""),
@@ -41,9 +45,11 @@ def fetch_all_subscriptions(youtube) -> list[dict]:
                     "total_item_count": item.get("contentDetails", {}).get("totalItemCount", 0),
                 }
             )
-        page_token = resp.get("nextPageToken")
-        if not page_token:
+        next_token = resp.get("nextPageToken")
+        if not next_token or next_token in seen_tokens:
             break
+        seen_tokens.add(next_token)
+        page_token = next_token
     return subs
 
 
@@ -74,9 +80,12 @@ def enrich_channel_stats(youtube, subs: list[dict]) -> None:
 
 
 def _csv_safe(value: object) -> str:
-    """Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR)."""
+    """Neutralize spreadsheet formula prefixes (=, +, -, @, tab, CR, LF)."""
     s = str(value if value is not None else "")
-    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+    if not s:
+        return s
+    stripped = s.lstrip(" \t\r\n\x0b\x0c")
+    if s[0] in ("\t", "\r", "\n") or (stripped and stripped[0] in ("=", "+", "-", "@")):
         return "'" + s
     return s
 

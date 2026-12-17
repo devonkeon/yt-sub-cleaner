@@ -19,6 +19,7 @@ def test_demo_and_stats_are_self_contained_and_fictional(tmp_path) -> None:
     assert len(classified) == 120
     assert all(row["channel_id"].startswith("UC_DEMO_") for row in classified)
     assert all(row["thumb"].startswith("data:image/svg+xml") for row in classified)
+    assert all("#" not in row["title"] for row in classified)
     buckets = {row["bucket"] for row in classified}
     assert {"dead", "stale_1y", "shorts_heavy", "low_freq", "keep_likely", "unwatched_active"} <= buckets
 
@@ -53,7 +54,8 @@ def test_csv_formula_neutralization(tmp_path) -> None:
     from yt_sub_cleaner.fetch import _csv_safe
 
     assert _csv_safe("=CMD()") == "'=CMD()"
-    assert _csv_safe("+1+1") == "'+1+1"
+    assert _csv_safe("  +1+1") == "'  +1+1"
+    assert _csv_safe("\n=CMD()") == "'\n=CMD()"
     assert _csv_safe("Normal Title") == "Normal Title"
 
 
@@ -61,7 +63,7 @@ def test_demo_refuses_to_overwrite_real_fetched_data(tmp_path) -> None:
     import pytest
 
     (tmp_path / "data").mkdir(parents=True)
-    (tmp_path / "data" / "subs_raw.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "data" / "watch-history.json").write_text("[]", encoding="utf-8")
     with pytest.raises(FileExistsError):
         run_demo(out_dir=tmp_path, force=False)
     html_path = run_demo(out_dir=tmp_path, force=True)

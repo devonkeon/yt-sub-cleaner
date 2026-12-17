@@ -49,6 +49,9 @@ def test_parse_feed_empty_and_invalid_xml() -> None:
     assert bad["rss_status"] == "invalid_xml"
     assert bad["recent_videos"] == []
 
+    dtd = parse_feed('<!DOCTYPE foo [<!ENTITY xxe "test">]><feed/>', now)
+    assert dtd["rss_status"] == "invalid_xml"
+
 
 def test_run_rss_check_handles_404_and_200(tmp_path) -> None:
     raw = [

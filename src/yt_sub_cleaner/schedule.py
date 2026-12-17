@@ -34,6 +34,7 @@ def _build_command_argv(
 
     d_dir = resolve_data_dir(data_dir)
     c_dir = resolve_config_dir(config_dir)
+    target_input = d_dir / "to_unsubscribe.json"
     argv = exe_argv + [
         "unsubscribe",
         "--apply",
@@ -43,6 +44,8 @@ def _build_command_argv(
         str(d_dir),
         "--config-dir",
         str(c_dir),
+        "--input",
+        str(target_input),
     ]
     for item in argv:
         if "\n" in item or "\r" in item:

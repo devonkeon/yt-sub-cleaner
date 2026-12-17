@@ -34,7 +34,9 @@ def load_watch_stats(
         url = subs[0].get("url", "")
         if not isinstance(url, str) or "/channel/" not in url:
             continue
-        cid = url.rsplit("/channel/", 1)[-1].split("?")[0]
+        cid = url.rstrip("/").rsplit("/channel/", 1)[-1].split("?")[0].split("#")[0].split("/")[0]
+        if not cid:
+            continue
         t_raw = item.get("time", "")
         if not isinstance(t_raw, str):
             continue

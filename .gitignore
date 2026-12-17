@@ -10,6 +10,14 @@ data/
 demo_out/
 review.html
 to_unsubscribe.json
+subs_raw.json
+subs_enriched.json
+subs_classified.json
+subs_labeled_snapshot.json
+subs_backup_*.csv
+auth_channel.json
+watch-history.json
+unsubscribe_progress.json
 client_secret.json
 token.json
 *.log

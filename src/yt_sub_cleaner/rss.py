@@ -13,6 +13,7 @@ import httpx
 from .config import ensure_proxy, resolve_data_dir
 
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom"}
+MAX_FEED_BYTES = 2 * 1024 * 1024
 
 
 def _parse_iso(raw: str) -> datetime | None:
@@ -29,6 +30,8 @@ def _parse_iso(raw: str) -> datetime | None:
 
 def parse_feed(xml_text: str, now: datetime) -> dict:
     """Extract recent upload dates, titles, and Shorts counts from Atom XML."""
+    if len(xml_text.encode("utf-8", errors="ignore")) > MAX_FEED_BYTES or "<!DOCTYPE" in xml_text or "<!ENTITY" in xml_text:
+        return {"rss_status": "invalid_xml", "recent_videos": [], "uploads_365d": 0, "shorts_ratio": 0.0}
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError:
@@ -84,11 +87,16 @@ async def fetch_one(
     async with sem:
         for attempt in range(2):
             try:
-                resp = await client.get(url)
-                if resp.status_code == 404:
-                    return {**sub, "rss_status": "dead_404", "recent_videos": []}
-                if resp.status_code == 200:
-                    return {**sub, **parse_feed(resp.text, now)}
+                async with client.stream("GET", url) as resp:
+                    if resp.status_code == 404:
+                        return {**sub, "rss_status": "dead_404", "recent_videos": []}
+                    if resp.status_code == 200:
+                        chunks = bytearray()
+                        async for chunk in resp.aiter_bytes():
+                            chunks.extend(chunk)
+                            if len(chunks) > MAX_FEED_BYTES:
+                                return {**sub, "rss_status": "invalid_xml", "recent_videos": []}
+                        return {**sub, **parse_feed(chunks.decode("utf-8", errors="replace"), now)}
             except Exception:
                 if attempt == 0:
                     await asyncio.sleep(0.5)
