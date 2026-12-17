@@ -2,12 +2,49 @@
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .config import resolve_config_dir, resolve_data_dir
+
+
+def _validate_schedule_params(limit: int, hour: int, minute: int) -> None:
+    if limit < 1:
+        raise ValueError(f"limit must be >= 1, got {limit}")
+    if not (0 <= hour <= 23):
+        raise ValueError(f"hour must be 0..23, got {hour}")
+    if not (0 <= minute <= 59):
+        raise ValueError(f"minute must be 0..59, got {minute}")
+
+
+def _build_command_argv(
+    cli_bin: str | None,
+    data_dir: str | Path | None,
+    config_dir: str | Path | None,
+    limit: int,
+) -> tuple[list[str], Path]:
+    if cli_bin:
+        exe_argv = [cli_bin]
+    else:
+        which_bin = shutil.which("yt-sub-cleaner")
+        exe_argv = [which_bin] if which_bin else [sys.executable, "-m", "yt_sub_cleaner.cli"]
+
+    d_dir = resolve_data_dir(data_dir)
+    c_dir = resolve_config_dir(config_dir)
+    argv = exe_argv + [
+        "unsubscribe",
+        "--apply",
+        "--limit",
+        str(limit),
+        "--data-dir",
+        str(d_dir),
+        "--config-dir",
+        str(c_dir),
+    ]
+    return argv, d_dir
 
 
 def render_launchd_plist(
@@ -20,22 +57,10 @@ def render_launchd_plist(
     label: str = "com.yt-sub-cleaner.daily",
 ) -> str:
     """Render a macOS launchd plist for daily quota-safe unsubscribe runs."""
-    exe = cli_bin or shutil.which("yt-sub-cleaner") or f"{sys.executable} -m yt_sub_cleaner.cli"
-    d_dir = str(resolve_data_dir(data_dir))
-    c_dir = str(resolve_config_dir(config_dir))
-    log_out = str(Path(d_dir) / "launchd_stdout.log")
-    log_err = str(Path(d_dir) / "launchd_stderr.log")
-
-    args = exe.split() + [
-        "unsubscribe",
-        "--apply",
-        "--limit",
-        str(limit),
-        "--data-dir",
-        d_dir,
-        "--config-dir",
-        c_dir,
-    ]
+    _validate_schedule_params(limit, hour, minute)
+    args, d_dir = _build_command_argv(cli_bin, data_dir, config_dir, limit)
+    log_out = str(d_dir / "launchd_stdout.log")
+    log_err = str(d_dir / "launchd_stderr.log")
     args_xml = "\n".join(f"        <string>{escape(a)}</string>" for a in args)
 
     return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -73,11 +98,8 @@ def render_cron_line(
     minute: int = 30,
 ) -> str:
     """Render a crontab line for daily quota-safe unsubscribe runs."""
-    exe = cli_bin or shutil.which("yt-sub-cleaner") or f"{sys.executable} -m yt_sub_cleaner.cli"
-    d_dir = resolve_data_dir(data_dir)
-    c_dir = resolve_config_dir(config_dir)
-    log_file = d_dir / "cron.log"
-    return (
-        f'{minute} {hour} * * * "{exe}" unsubscribe --apply --limit {limit} '
-        f'--data-dir "{d_dir}" --config-dir "{c_dir}" >> "{log_file}" 2>&1'
-    )
+    _validate_schedule_params(limit, hour, minute)
+    args, d_dir = _build_command_argv(cli_bin, data_dir, config_dir, limit)
+    log_file = str(d_dir / "cron.log")
+    cmd = " ".join(shlex.quote(a) for a in args)
+    return f"{minute} {hour} * * * {cmd} >> {shlex.quote(log_file)} 2>&1"

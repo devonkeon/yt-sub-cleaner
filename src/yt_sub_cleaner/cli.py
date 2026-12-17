@@ -57,6 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo.add_argument("--out", help="Output folder for demo data and review.html (default: ./demo_out).")
     p_demo.add_argument("--lang", choices=["en", "zh"], default="en", help="Initial dashboard language (default: en).")
     p_demo.add_argument("--open", action="store_true", help="Open generated review.html in default browser.")
+    p_demo.add_argument("--force", action="store_true", help="Overwrite if target already contains fetched subscription data.")
 
     p_sched = sub.add_parser("schedule", help="Print a launchd plist or cron line for daily quota-safe runs.")
     p_sched.add_argument("--format", choices=["launchd", "cron"], default="launchd", help="Schedule template format.")
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "stats":
         analyze_decisions(data_dir=args.data_dir, input_path=args.input)
     elif args.command == "demo":
-        run_demo(out_dir=args.out, open_browser=args.open, default_lang=args.lang)
+        run_demo(out_dir=args.out, open_browser=args.open, default_lang=args.lang, force=args.force)
     elif args.command == "schedule":
         if args.format == "cron":
             print(render_cron_line(

@@ -27,12 +27,36 @@ def test_demo_and_stats_are_self_contained_and_fictional(tmp_path) -> None:
 
 
 def test_schedule_renderers(tmp_path) -> None:
-    plist = render_launchd_plist(cli_bin="/usr/local/bin/yt-sub-cleaner", data_dir=tmp_path, config_dir=tmp_path)
+    import pytest
+
+    spaced_bin = "/tmp/My Tools/bin/yt-sub-cleaner"
+    plist = render_launchd_plist(cli_bin=spaced_bin, data_dir=tmp_path, config_dir=tmp_path)
+    assert f"<string>{spaced_bin}</string>" in plist
     assert "<string>unsubscribe</string>" in plist
     assert "<string>--apply</string>" in plist
 
-    cron = render_cron_line(cli_bin="/usr/local/bin/yt-sub-cleaner", data_dir=tmp_path, config_dir=tmp_path)
+    unsafe_dir = tmp_path / "$(touch pwned)"
+    cron = render_cron_line(cli_bin=spaced_bin, data_dir=unsafe_dir, config_dir=tmp_path)
     assert "unsubscribe --apply --limit 190" in cron
+    assert "'/tmp/My Tools/bin/yt-sub-cleaner'" in cron
+    assert "'$(touch pwned)'" in cron or "$(touch pwned)" in cron
+    assert f"'{unsafe_dir}'" in cron
+
+    with pytest.raises(ValueError):
+        render_launchd_plist(limit=0, data_dir=tmp_path, config_dir=tmp_path)
+    with pytest.raises(ValueError):
+        render_cron_line(hour=25, data_dir=tmp_path, config_dir=tmp_path)
+
+
+def test_demo_refuses_to_overwrite_real_fetched_data(tmp_path) -> None:
+    import pytest
+
+    (tmp_path / "data").mkdir(parents=True)
+    (tmp_path / "data" / "subs_raw.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        run_demo(out_dir=tmp_path, force=False)
+    html_path = run_demo(out_dir=tmp_path, force=True)
+    assert html_path.exists()
 
 
 def test_cli_demo_command(tmp_path) -> None:

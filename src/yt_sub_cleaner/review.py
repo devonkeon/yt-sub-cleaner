@@ -4,15 +4,24 @@ from __future__ import annotations
 
 import importlib.resources as pkg_resources
 import json
+import re
 from pathlib import Path
 
 from .config import resolve_data_dir
+
+_PLACEHOLDER_RE = re.compile(r"(__SUBS_JSON__|__DEFAULT_LANG__|__APP_JS__)")
 
 
 def _safe_embed_json(data: object) -> str:
     """Serialize JSON for safe embedding inside an HTML <script> block."""
     raw = json.dumps(data, ensure_ascii=False)
-    return raw.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    return (
+        raw.replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
 
 
 def build_review_html(
@@ -32,12 +41,12 @@ def build_review_html(
     app_js = (assets_dir / "review_app.js").read_text(encoding="utf-8")
 
     lang = "zh" if default_lang == "zh" else "en"
-    safe_json = _safe_embed_json(subs)
-    html = (
-        tpl.replace("__SUBS_JSON__", safe_json)
-        .replace("__DEFAULT_LANG__", json.dumps(lang))
-        .replace("__APP_JS__", app_js)
-    )
+    replacements = {
+        "__SUBS_JSON__": _safe_embed_json(subs),
+        "__DEFAULT_LANG__": json.dumps(lang),
+        "__APP_JS__": app_js,
+    }
+    html = _PLACEHOLDER_RE.sub(lambda m: replacements[m.group(0)], tpl)
 
     out = Path(output_path).expanduser().resolve() if output_path else (d_dir.parent / "review.html")
     out.parent.mkdir(parents=True, exist_ok=True)

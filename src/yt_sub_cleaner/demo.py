@@ -216,10 +216,16 @@ def run_demo(
     out_dir: str | Path | None = None,
     open_browser: bool = False,
     default_lang: str = "en",
+    force: bool = False,
 ) -> Path:
     """Generate fictional demo data, build review.html, and preview dry-run unsubscribe."""
     root = Path(out_dir).expanduser().resolve() if out_dir else (Path.cwd() / "demo_out").resolve()
     d_dir = root / "data"
+    if not force and ((d_dir / "subs_raw.json").exists() or (d_dir / "auth_channel.json").exists()):
+        raise FileExistsError(
+            f"Refusing to overwrite existing subscription data in {d_dir}. "
+            "Choose a separate --out directory or pass --force."
+        )
     d_dir.mkdir(parents=True, exist_ok=True)
 
     channels, history = generate_demo_dataset()

@@ -25,7 +25,7 @@
 无需申请任何 Google 凭据，可以直接用内置的 120 个虚构频道体验完整分类与看板交互：
 
 ```bash
-pip install yt-sub-cleaner   # 或源码安装：pip install -e .
+pip install git+https://github.com/devonkeon/yt-sub-cleaner.git
 yt-sub-cleaner demo --open
 ```
 

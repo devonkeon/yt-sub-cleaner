@@ -25,7 +25,7 @@ This tool splits the work so API quota is only spent where strictly necessary:
 You can inspect the dashboard and CLI workflow using a generated fictional dataset of 120 channels:
 
 ```bash
-pip install yt-sub-cleaner   # or install from source: pip install -e .
+pip install git+https://github.com/devonkeon/yt-sub-cleaner.git
 yt-sub-cleaner demo --open
 ```
 

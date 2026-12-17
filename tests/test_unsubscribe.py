@@ -83,3 +83,19 @@ def test_unsubscribe_limit_404_and_quota_resume(tmp_path) -> None:
     assert fake2.resource.calls == ["S3"]
     assert res2["processed"] == 1
     assert res2["pending"] == 1
+
+
+def test_unsubscribe_rejects_non_positive_limit_and_non_quota_403(tmp_path) -> None:
+    import pytest
+
+    targets = [{"subscription_id": "S1", "channel_id": "UC1", "title": "Chan 1"}]
+    (tmp_path / "to_unsubscribe.json").write_text(json.dumps(targets), encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        run_unsubscribe(data_dir=tmp_path, apply=True, limit=-1, youtube_client=_FakeYouTube(lambda sid: {}))
+
+    fake = _FakeYouTube(lambda sid: (_ for _ in ()).throw(_http_error(403, "subscriptionForbidden")))
+    res = run_unsubscribe(data_dir=tmp_path, apply=True, limit=10, delay_s=0, youtube_client=fake)
+    assert res["quota_hit"] is False
+    prog = json.loads((tmp_path / "unsubscribe_progress.json").read_text(encoding="utf-8"))
+    assert "S1" in prog["failed"]

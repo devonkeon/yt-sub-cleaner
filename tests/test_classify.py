@@ -34,6 +34,8 @@ def test_load_watch_stats_ignores_malformed_entries(tmp_path) -> None:
         {"subtitles": [{"url": "https://www.youtube.com/channel/UC_A"}], "time": "2026-11-01T10:00:00Z"},
         {"subtitles": [{"url": "https://www.youtube.com/channel/UC_A"}], "time": "2020-01-01T10:00:00Z"},
         {"subtitles": [{"url": "https://www.youtube.com/channel/UC_BAD"}], "time": "not-a-timestamp"},
+        {"subtitles": [None], "time": "2026-12-01T10:00:00Z"},
+        "not-a-dict",
         {"subtitles": []},
     ]
     (tmp_path / "watch-history.json").write_text(json.dumps(hist), encoding="utf-8")
@@ -42,6 +44,12 @@ def test_load_watch_stats_ignores_malformed_entries(tmp_path) -> None:
     assert stats["UC_A"]["watched_365d"] == 2
     assert stats["UC_A"]["last_watched_at"] == "2026-12-01"
     assert "UC_BAD" not in stats
+
+    # Empty watch-history.json should not turn on has_history
+    (tmp_path / "watch-history.json").write_text("[]", encoding="utf-8")
+    has_hist_empty, stats_empty = load_watch_stats(tmp_path, now=now)
+    assert has_hist_empty is False
+    assert stats_empty == {}
 
 
 def test_classify_subscriptions_end_to_end(tmp_path) -> None:

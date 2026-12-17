@@ -41,6 +41,9 @@ def save_progress(progress_file: Path, prog: dict) -> None:
     tmp.replace(progress_file)
 
 
+_QUOTA_REASONS = ("quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded")
+
+
 def run_unsubscribe(
     data_dir: str | Path | None = None,
     config_dir: str | Path | None = None,
@@ -51,6 +54,8 @@ def run_unsubscribe(
     youtube_client=None,
 ) -> dict:
     """Run dry-run or daily quota-limited unsubscribe batch."""
+    if limit < 1:
+        raise ValueError(f"limit must be >= 1, got {limit}")
     d_dir = resolve_data_dir(data_dir)
     d_dir.mkdir(parents=True, exist_ok=True)
     progress_file = d_dir / "unsubscribe_progress.json"
@@ -85,14 +90,14 @@ def run_unsubscribe(
             if status == 404:
                 prog["already_gone"].append(sid)
                 print(f"[skip 404] Already gone: {title}")
-            elif "quotaExceeded" in reason or status == 403:
+            elif any(tok in reason for tok in _QUOTA_REASONS):
                 print(f"Quota reached after {processed} unsubscribes. Re-run tomorrow.")
                 save_progress(progress_file, prog)
                 quota_hit = True
                 break
             else:
                 prog["failed"][sid] = reason[:200]
-                print(f"[error] {title}: {status}")
+                print(f"[error {status}] {title}")
         save_progress(progress_file, prog)
         if delay_s > 0:
             time.sleep(delay_s)

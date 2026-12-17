@@ -22,16 +22,22 @@ def load_watch_stats(
     ref_now = now or datetime.now(timezone.utc)
     cutoff = ref_now - timedelta(days=365)
     raw = json.loads(hist_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        return False, {}
     stats: dict[str, dict] = {}
     for item in raw:
+        if not isinstance(item, dict):
+            continue
         subs = item.get("subtitles") or []
-        if not subs:
+        if not isinstance(subs, list) or not subs or not isinstance(subs[0], dict):
             continue
         url = subs[0].get("url", "")
-        if "/channel/" not in url:
+        if not isinstance(url, str) or "/channel/" not in url:
             continue
         cid = url.rsplit("/channel/", 1)[-1].split("?")[0]
         t_raw = item.get("time", "")
+        if not isinstance(t_raw, str):
+            continue
         try:
             dt = datetime.fromisoformat(t_raw.replace("Z", "+00:00"))
             if dt.tzinfo is None:
@@ -43,7 +49,7 @@ def load_watch_stats(
             entry["last_watched_at"] = t_raw[:10]
         if dt >= cutoff:
             entry["watched_365d"] += 1
-    return True, stats
+    return bool(stats), stats
 
 
 def assign_bucket(row: dict, has_history: bool) -> str:

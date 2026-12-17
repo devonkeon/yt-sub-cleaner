@@ -71,10 +71,36 @@ const I18N = {
 
 const STORAGE_KEY = "yt_sub_cleaner_drops_v1";
 const LANG_KEY = "yt_sub_cleaner_lang_v1";
-let lang = localStorage.getItem(LANG_KEY) || (typeof DEFAULT_LANG === "string" ? DEFAULT_LANG : "en");
+
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors in restricted browser contexts.
+  }
+}
+
+function loadSavedDrops() {
+  try {
+    const raw = JSON.parse(storageGet(STORAGE_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+let lang = storageGet(LANG_KEY) || (typeof DEFAULT_LANG === "string" ? DEFAULT_LANG : "en");
 if (!I18N[lang]) lang = "en";
 
-let drops = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+let drops = new Set(loadSavedDrops());
 let activeBucket = "all";
 let focusIdx = 0;
 let currentItems = [];
@@ -104,7 +130,7 @@ function safeAvatarUrl(url) {
 }
 
 function saveDrops() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...drops]));
+  storageSet(STORAGE_KEY, JSON.stringify([...drops]));
   updateStats();
 }
 
@@ -240,6 +266,9 @@ function render() {
   if (focusIdx >= currentItems.length) {
     focusIdx = Math.max(0, currentItems.length - 1);
   }
+  if (focusIdx >= renderLimit) {
+    renderLimit = focusIdx + 50;
+  }
   const listEl = document.getElementById("list");
   if (currentItems.length === 0) {
     listEl.innerHTML = `<div class="empty-state">${esc(dict.empty)}</div>`;
@@ -324,7 +353,7 @@ document.getElementById("btn-bulk-keep").addEventListener("click", () => bulkMar
 document.getElementById("btn-export").addEventListener("click", exportList);
 document.getElementById("btn-lang").addEventListener("click", () => {
   lang = lang === "en" ? "zh" : "en";
-  localStorage.setItem(LANG_KEY, lang);
+  storageSet(LANG_KEY, lang);
   applyChromeLanguage();
   render();
 });
